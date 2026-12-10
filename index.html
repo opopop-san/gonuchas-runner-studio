@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#111520" />
-  <meta name="description" content="ドット絵キャラのウォーク・ラン・超ダッシュをHD-2D風背景でリアルタイムプレビューし、シームレスループGIF・高画質MP4をブラウザ完結で書き出せる無料ツール。" />
+  <meta name="description" content="ドット絵キャラのウォーク・ラン・超ダッシュを奥行きのあるドット絵背景でリアルタイムプレビューし、シームレスループGIF・高画質MP4をブラウザ完結で書き出せる無料ツール。" />
   <meta property="og:title" content="gonuchas-runner-studio — ドット絵ループGIF・MP4書き出しツール" />
   <meta property="og:description" content="被写界深度・光芒・2.5Dスクロール演出つきのドット絵アニメーションを、サーバー不要・ブラウザ完結でループGIFや高画質MP4に書き出し。" />
   <meta property="og:type" content="website" />
@@ -137,24 +137,54 @@
         font-size: 16px !important;
       }
     }
-    /* Mobile sticky pinned preview so user can see canvas while adjusting sliders below */
+    /* Mobile / iPhone split-screen studio layout:
+       Top preview ALWAYS stays visible while bottom controls scroll smoothly! */
     @media (max-width: 1023px) {
-      #viewportCard.viewport-pinned {
-        position: sticky;
-        top: var(--header-h, 88px);
-        z-index: 25;
+      html, body {
+        height: 100dvh;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+      #viewportCard {
         min-height: 0 !important;
-        padding: 0.5rem 0.75rem !important;
-        background: rgba(19, 23, 34, 0.96);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        border-radius: 0 !important;
+        border-left: 0 !important;
+        border-right: 0 !important;
+        border-top: 0 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+        padding: 0.45rem 0.75rem 0.6rem !important;
+        background: #0f131e !important;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+        z-index: 20;
       }
-      #viewportCard.viewport-pinned #canvasFrame {
-        height: min(29dvh, 215px) !important;
+      #viewportCard #canvasFrame {
+        height: min(33dvh, 235px) !important;
+        transition: height 0.2s ease;
       }
-      #viewportCard.viewport-pinned #hudBar {
+      #viewportCard.viewport-expanded #canvasFrame {
+        height: min(58dvh, 450px) !important;
+      }
+      #viewportCard #hudBar {
         margin-bottom: 0.35rem !important;
+      }
+      #mobileDrawer {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding: 0.75rem 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      #inspectorPanel {
+        order: 1;
+        flex-shrink: 0;
+      }
+      #timelineCard {
+        order: 2;
+        flex-shrink: 0;
       }
     }
     .saveable-img {
@@ -166,7 +196,7 @@
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Header -->
-  <header id="appHeader" class="sticky top-0 z-30 bg-[#111520]/95 backdrop-blur border-b border-white/10 px-3 sm:px-4 pb-2 sm:py-2.5">
+  <header id="appHeader" class="shrink-0 sticky top-0 z-30 bg-[#111520]/95 backdrop-blur border-b border-white/10 px-3 sm:px-4 pb-2 sm:py-2.5">
     <div class="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-3">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -219,36 +249,39 @@
   </header>
 
   <!-- Main Workspace -->
-  <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-    <!-- Left/Center: Stage + Timeline -->
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <!-- Viewport Card -->
-      <div id="viewportCard" class="relative bg-[#131722] border border-white/10 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center justify-center min-h-[300px] sm:min-h-[460px] transition-all">
-        <!-- Status Badges -->
-        <div id="hudBar" class="w-full flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3 text-[11px]">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span id="badgeMotion" class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/35 font-semibold">⚡ 超ダッシュ</span>
-            <span id="badgeScene" class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 font-medium">昼下がり</span>
-            <span id="badgeLoopMode" class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 font-medium">シームレスループ ON</span>
-          </div>
-          <div class="flex items-center gap-2 sm:gap-3 text-slate-400 font-mono">
-            <span id="hudFrame">Frame 01 / 24</span>
-            <span id="hudTime" class="hidden sm:inline">0.00s / 1.60s</span>
-            <span id="hudRes" class="hidden sm:inline">360×640</span>
-            <button type="button" id="btnPinPreview" class="lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-sans font-medium bg-[#1a2030] text-slate-300 border border-white/10 active:bg-[#263047] transition" title="下のスライダー操作中もプレビューを上部に固定表示">
-              <span>📌</span><span id="pinLabel">上部固定</span>
-            </button>
-          </div>
+  <main class="flex-1 min-h-0 max-w-[1440px] w-full mx-auto lg:p-4 flex flex-col lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start">
+    <!-- Viewport Card (Mobile: ALWAYS pinned at top | Desktop: Left col row 1) -->
+    <div id="viewportCard" class="shrink-0 lg:col-span-8 lg:col-start-1 lg:row-start-1 relative bg-[#131722] border border-white/10 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center justify-center lg:min-h-[460px] transition-all">
+      <!-- Status Badges -->
+      <div id="hudBar" class="w-full flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3 text-[11px]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="badgeMotion" class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/35 font-semibold">⚡ 超ダッシュ</span>
+          <span id="badgeScene" class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 font-medium">昼下がり</span>
+          <span id="badgeLoopMode" class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 font-medium">シームレスループ ON</span>
         </div>
-
-        <!-- Canvas Container -->
-        <div id="canvasFrame" class="relative flex items-center justify-center w-full" style="height: min(44dvh, 450px);">
-          <canvas id="stageCanvas" width="360" height="640" title="タップで再生 / 一時停止"></canvas>
+        <div class="flex items-center gap-1.5 sm:gap-3 text-slate-400 font-mono">
+          <span id="hudFrame">Frame 01 / 24</span>
+          <span id="hudTime" class="hidden sm:inline">0.00s / 1.60s</span>
+          <span id="hudRes" class="hidden sm:inline">360×640</span>
+          <button type="button" id="btnPlayPauseMini" class="lg:hidden inline-flex items-center justify-center w-7 h-7 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/35 active:bg-sky-500/35 transition" title="再生 / 一時停止" aria-label="再生・一時停止">
+            <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+          </button>
+          <button type="button" id="btnExpandPreview" class="lg:hidden inline-flex items-center gap-1 px-2 h-7 rounded-lg text-[11px] font-sans font-medium bg-[#1a2030] text-slate-200 border border-white/15 active:bg-[#263047] transition" title="プレビューサイズ切替">
+            <span id="expandLabel">⤢ 拡大</span>
+          </button>
         </div>
       </div>
 
+      <!-- Canvas Container -->
+      <div id="canvasFrame" class="relative flex items-center justify-center w-full" style="height: min(50dvh, 450px);">
+        <canvas id="stageCanvas" width="360" height="640" title="タップで再生 / 一時停止"></canvas>
+      </div>
+    </div>
+
+    <!-- Mobile scrollable lower drawer (Desktop: display:contents so grid places Timeline & Inspector cleanly) -->
+    <div id="mobileDrawer" class="lg:contents">
       <!-- Timeline & Loop Range Controls -->
-      <div class="bg-[#131722] border border-white/10 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+      <div id="timelineCard" class="lg:col-span-8 lg:col-start-1 lg:row-start-2 bg-[#131722] border border-white/10 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
             <button type="button" id="btnPlayPause" class="inline-flex items-center justify-center w-10 h-10 sm:w-9 sm:h-9 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold transition" title="再生 / 一時停止 (Space)">
@@ -316,18 +349,16 @@
           </div>
         </div>
       </div>
-    </section>
+      <!-- Right: Inspector Panel -->
+      <aside id="inspectorPanel" class="lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:row-span-2 bg-[#131722] border border-white/10 rounded-2xl overflow-hidden flex flex-col">
+        <!-- Tabs -->
+        <div class="grid grid-cols-3 border-b border-white/10 bg-[#10141f]">
+          <button type="button" data-tab="visual" class="tab-btn py-3 sm:py-2.5 text-xs font-bold text-sky-300 border-b-2 border-sky-400 bg-[#161c2c] transition">画面・演出</button>
+          <button type="button" data-tab="export" class="tab-btn py-3 sm:py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">GIF / MP4</button>
+          <button type="button" data-tab="char" class="tab-btn py-3 sm:py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">キャラ設定</button>
+        </div>
 
-    <!-- Right: Inspector Panel -->
-    <aside id="inspectorPanel" class="lg:col-span-4 bg-[#131722] border border-white/10 rounded-2xl overflow-hidden flex flex-col">
-      <!-- Tabs -->
-      <div class="grid grid-cols-3 border-b border-white/10 bg-[#10141f]">
-        <button type="button" data-tab="visual" class="tab-btn py-3 sm:py-2.5 text-xs font-bold text-sky-300 border-b-2 border-sky-400 bg-[#161c2c] transition">HD-2D 演出</button>
-        <button type="button" data-tab="export" class="tab-btn py-3 sm:py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">GIF / MP4</button>
-        <button type="button" data-tab="char" class="tab-btn py-3 sm:py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">キャラ設定</button>
-      </div>
-
-      <!-- Tab 1: HD-2D Visuals -->
+        <!-- Tab 1: Scene & Retro Visuals -->
       <div id="tab-visual" class="tab-panel p-4 flex flex-col gap-4 custom-scroll lg:max-h-[680px] lg:overflow-y-auto">
         <!-- Retro & Close-Up Quick Panel -->
         <div class="p-3 rounded-xl bg-[#0e121c] border border-fuchsia-400/25 flex flex-col gap-3">
@@ -357,7 +388,7 @@
           <div>
             <label class="block text-xs font-semibold text-slate-300 mb-1.5">レトロ・ガビガビ表現</label>
             <div class="grid grid-cols-3 gap-1.5">
-              <button type="button" data-retro="off" class="retro-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/60 transition">✨ HD-2D</button>
+              <button type="button" data-retro="off" class="retro-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/60 transition">✨ 標準</button>
               <button type="button" data-retro="16bit" class="retro-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-[#1a2030] text-slate-300 border border-white/10 hover:border-white/25 transition">🕹️ 16bit</button>
               <button type="button" data-retro="8bit" class="retro-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-[#1a2030] text-slate-300 border border-white/10 hover:border-white/25 transition">👾 8bitガビ</button>
               <button type="button" data-retro="gb" class="retro-btn py-1.5 px-1.5 rounded-lg text-[11px] font-medium bg-[#1a2030] text-slate-300 border border-white/10 hover:border-white/25 transition">🟩 GB液晶</button>
@@ -416,7 +447,7 @@
 
           <div>
             <div class="flex justify-between text-xs mb-1">
-              <span class="text-slate-300">ブルーム・光芒 (HD-2Dライティング)</span>
+              <span class="text-slate-300">ブルーム・光芒 (ライティング)</span>
               <span id="valBloom" class="font-mono text-sky-300">0%</span>
             </div>
             <input type="range" id="sldBloom" min="0" max="100" value="0" class="w-full" />
@@ -666,7 +697,7 @@
 
           <label class="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
             <input type="checkbox" id="chkRimLight" checked class="w-3.5 h-3.5 accent-amber-400 rounded" />
-            <span>HD-2D リムライト（逆光ハイライト）をキャラに適用</span>
+            <span>リムライト（逆光ハイライト）をキャラに適用</span>
           </label>
         </div>
 
@@ -676,7 +707,8 @@
           <p class="text-[10px] text-slate-500">横8コマの透過PNGを選ぶと差し替えられます。</p>
         </div>
       </div>
-    </aside>
+      </aside>
+    </div>
   </main>
 
   <!-- Mobile PNG Save / Share Modal (iPhone Long-press & Web Share friendly) -->
@@ -1430,12 +1462,12 @@
       };
 
       // =========================================================
-      // 5. MAIN HD-2D RENDERER (PURE FUNCTION OF PHASE)
+      // 5. MAIN 2.5D PIXEL RENDERER (PURE FUNCTION OF PHASE)
       // =========================================================
       const stageCanvas = document.getElementById("stageCanvas");
       const stageCtx = stageCanvas.getContext("2d");
 
-      // Offscreen buffers for true HD-2D multi-plane DoF & pixel crispness
+      // Offscreen buffers for multi-plane DoF & pixel crispness
       const bufBg = document.createElement("canvas");
       const bufGroundSharp = document.createElement("canvas");
       const bufGroundBlur = document.createElement("canvas");
@@ -1697,7 +1729,7 @@
         bgCtx.imageSmoothingEnabled = false;
         bgCtx.drawImage(bufPixelLow, 0, 0, lw, lHorizon + 2, 0, 0, W, horizonY + 4);
 
-        // Draw Background with HD-2D Far Depth-of-Field Blur (0% = razor sharp, 100% = lush dreamy blur)
+        // Draw Background with Far Depth-of-Field Blur (0% = razor sharp, 100% = lush dreamy blur)
         const farBlurVal = state.dof > 0.02 ? state.dof * 13.5 : 0;
         ctx.save();
         ctx.fillStyle = pal.skyTop;
@@ -1706,7 +1738,7 @@
         drawWithBlurFallback(ctx, bufBg, farBlurVal, -18 + bobOffsetX * 0.3, -18, W + 36, H + 36);
         ctx.restore();
 
-        // Sun Bloom Halo (scales cleanly from 0 to intense warm HD-2D glow)
+        // Sun Bloom Halo (scales cleanly from 0 to intense warm glow)
         if (state.bloom > 0.02) {
           const gx = W * 0.76, gy = horizonY * 0.36;
           const rad = Math.max(W, H) * (0.18 + state.bloom * 0.48);
@@ -1807,7 +1839,7 @@
         // Composite Sharp Ground first
         ctx.drawImage(bufGroundSharp, 0, 0);
 
-        // HD-2D Tilt-Shift Depth of Field on Ground (blurred near horizon AND near bottom camera edge!)
+        // Tilt-Shift Depth of Field on Ground (blurred near horizon AND near bottom camera edge!)
         if (state.dof > 0.02) {
           const gbCtx = bufGroundBlur.getContext("2d");
           gbCtx.clearRect(0, 0, W, H);
@@ -1830,7 +1862,7 @@
           ctx.drawImage(bufGroundBlur, 0, 0);
         }
 
-        // Atmospheric horizon mist (classic HD-2D depth separation)
+        // Atmospheric horizon mist (depth separation)
         const mistGrad = ctx.createLinearGradient(0, horizonY - 22, 0, horizonY + 48);
         mistGrad.addColorStop(0, "rgba(255,255,255,0)");
         mistGrad.addColorStop(0.45, pal.skyBot + "99");
@@ -1977,7 +2009,7 @@
           }
         }
 
-        // HD-2D Rim Light / Soft Backlight Glow behind Character
+        // Rim Light / Soft Backlight Glow behind Character
         if (state.rimLight && state.bloom > 0.05) {
           const rg = ctx.createRadialGradient(
             W * 0.5, charY + charH * 0.45, charW * 0.12,
@@ -2121,7 +2153,7 @@
           ctx.restore();
         }
 
-        // Subtle HD-2D Cinematic Vignette
+        // Subtle Cinematic Vignette
         const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.35, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
         vig.addColorStop(0, "rgba(0,0,0,0)");
         vig.addColorStop(1, pal.vignette);
@@ -2466,8 +2498,8 @@
 
         switchTab("export");
         if (window.innerWidth < 1024) {
-          const panel = document.getElementById("inspectorPanel");
-          if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+          const drawer = document.getElementById("mobileDrawer");
+          if (drawer) drawer.scrollTo({ top: 0, behavior: "smooth" });
         }
 
         const btn = document.getElementById("btnExportGif");
@@ -2625,10 +2657,15 @@
 
       function setPlaying(val) {
         state.playing = val;
-        const btn = document.getElementById("btnPlayPause");
-        btn.innerHTML = val
+        const iconHtml = val
           ? '<i data-lucide="pause" class="w-4 h-4"></i>'
           : '<i data-lucide="play" class="w-4 h-4"></i>';
+        const miniIconHtml = val
+          ? '<i data-lucide="pause" class="w-3.5 h-3.5"></i>'
+          : '<i data-lucide="play" class="w-3.5 h-3.5"></i>';
+        document.getElementById("btnPlayPause").innerHTML = iconHtml;
+        const miniBtn = document.getElementById("btnPlayPauseMini");
+        if (miniBtn) miniBtn.innerHTML = miniIconHtml;
         if (window.lucide) lucide.createIcons();
       }
 
@@ -2833,10 +2870,11 @@
       window.addEventListener("touchend", () => { scrubbing = false; });
       window.addEventListener("touchcancel", () => { scrubbing = false; });
 
-      // Tap canvas to toggle Play / Pause (handy one-handed iPhone control)
+      // Tap canvas & mini button to toggle Play / Pause (handy one-handed iPhone control)
       stageCanvas.addEventListener("click", () => setPlaying(!state.playing));
+      document.getElementById("btnPlayPauseMini").addEventListener("click", () => setPlaying(!state.playing));
 
-      // Mobile sticky preview pin toggle
+      // Mobile preview expand/compact toggle (top preview always stays visible while editing!)
       function updateHeaderHeightVar() {
         const hdr = document.getElementById("appHeader");
         if (hdr) {
@@ -2845,21 +2883,19 @@
       }
       window.addEventListener("resize", updateHeaderHeightVar);
 
-      let previewPinned = false;
-      document.getElementById("btnPinPreview").addEventListener("click", () => {
-        previewPinned = !previewPinned;
-        updateHeaderHeightVar();
+      let previewExpanded = false;
+      document.getElementById("btnExpandPreview").addEventListener("click", () => {
+        previewExpanded = !previewExpanded;
         const card = document.getElementById("viewportCard");
-        const btn = document.getElementById("btnPinPreview");
-        const lbl = document.getElementById("pinLabel");
-        card.classList.toggle("viewport-pinned", previewPinned);
-        if (previewPinned) {
-          btn.className = "lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-sans font-semibold bg-sky-500/25 text-sky-200 border border-sky-400/50 transition";
-          lbl.textContent = "固定中";
-          showToast("プレビューを上部に固定しました（下をスクロールしながら調整できます）");
+        const btn = document.getElementById("btnExpandPreview");
+        const lbl = document.getElementById("expandLabel");
+        card.classList.toggle("viewport-expanded", previewExpanded);
+        if (previewExpanded) {
+          btn.className = "lg:hidden inline-flex items-center gap-1 px-2 h-7 rounded-lg text-[11px] font-sans font-semibold bg-sky-500/25 text-sky-200 border border-sky-400/50 transition";
+          lbl.textContent = "⤡ 戻す";
         } else {
-          btn.className = "lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-sans font-medium bg-[#1a2030] text-slate-300 border border-white/10 active:bg-[#263047] transition";
-          lbl.textContent = "上部固定";
+          btn.className = "lg:hidden inline-flex items-center gap-1 px-2 h-7 rounded-lg text-[11px] font-sans font-medium bg-[#1a2030] text-slate-200 border border-white/15 active:bg-[#263047] transition";
+          lbl.textContent = "⤢ 拡大";
         }
       });
 
@@ -3095,14 +3131,14 @@
       document.getElementById("btnQuickExportGif").addEventListener("click", () => {
         switchTab("export");
         if (window.innerWidth < 1024) {
-          const panel = document.getElementById("inspectorPanel");
-          if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+          const drawer = document.getElementById("mobileDrawer");
+          if (drawer) drawer.scrollTo({ top: 0, behavior: "smooth" });
         }
       });
       document.getElementById("btnQuickExportGifMobile").addEventListener("click", () => {
         switchTab("export");
-        const panel = document.getElementById("inspectorPanel");
-        if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        const drawer = document.getElementById("mobileDrawer");
+        if (drawer) drawer.scrollTo({ top: 0, behavior: "smooth" });
       });
       document.getElementById("btnCancelExport").addEventListener("click", () => { cancelExportRequested = true; });
       document.getElementById("btnSavePng").addEventListener("click", saveCurrentPng);
@@ -3169,7 +3205,7 @@
       // =========================================================
       // 8.5. USER DEFAULT SETTINGS PERSISTENCE (localStorage)
       // =========================================================
-      const STORAGE_KEY = "hd2d_pixel_runner_defaults_v1";
+      const STORAGE_KEY = "gonuchas_runner_defaults_v1";
 
       function syncAllControlsFromState() {
         applyMotion(state.motion, { applyProfile: false, silent: true });
